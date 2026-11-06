@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Correct Black Hole Spacetime Funnel</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #000; }
+        canvas { display: block; }
+        .controls {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            color: white;
+            background-color: rgba(0,0,0,0.7);
+            padding: 10px;
+            border-radius: 5px;
+            font-family: Arial, sans-serif;
+        }
+    </style>
+</head>
+<body>
+    <div class="controls">
+        Drag: Rotate | Scroll: Zoom | R: Auto-rotate | F: Reset
+    </div>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // Initialize scene
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+
+        // Create proper downward-pointing spacetime funnel
+        function createSpacetimeFunnel() {
+            const geometry = new THREE.BufferGeometry();
+            const material = new THREE.LineBasicMaterial({ color: 0x00aaff });
+            
+            const size = 50;
+            const divisions = 100;
+            const minRadius = 0.1;
+            
+            const vertices = [];
+            const indices = [];
+            
+            // Create grid vertices with proper downward curvature
+            for (let i = 0; i <= divisions; i++) {
+                for (let j = 0; j <= divisions; j++) {
+                    const x = (i/divisions - 0.5) * size;
+                    const z = (j/divisions - 0.5) * size;
+                    const r = Math.max(minRadius, Math.sqrt(x*x + z*z));
+                    
+                    // Correct downward-pointing funnel (gravity well)
+                    const y = -15 / r;  // Inverse relationship for proper curvature
+                    
+                    vertices.push(x, y, z);
+                }
+            }
+            
+            // Create grid connections (skip very center)
+            for (let i = 0; i < divisions; i++) {
+                for (let j = 0; j < divisions; j++) {
+                    const a = i*(divisions+1) + j;
+                    const b = a + 1;
+                    const c = (i+1)*(divisions+1) + j;
+                    const d = c + 1;
+                    
+                    // Only connect vertices not in the very center
+                    if (Math.abs(vertices[a*3]) > 1 || Math.abs(vertices[a*3+2]) > 1) {
+                        indices.push(a, b, b, d, d, c, c, a);
+                    }
+                }
+            }
+            
+            geometry.setIndex(indices);
+            geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+            return new THREE.LineSegments(geometry, material);
+        }
+
+        // Create and add grid
+        const grid = createSpacetimeFunnel();
+        scene.add(grid);
+
+        // Create perfect singularity point
+        const pointGeometry = new THREE.BufferGeometry();
+        pointGeometry.setAttribute('position', new THREE.Float32BufferAttribute([0, -150, 0], 3));
+        const pointMaterial = new THREE.PointsMaterial({
+            color: 0x000000,
+            size: 10,
+            sizeAttenuation: false
+        });
+        const singularity = new THREE.Points(pointGeometry, pointMaterial);
+        scene.add(singularity);
+
+        // Camera setup
+        camera.position.set(0, 30, 50);
+        const target = new THREE.Vector3(0, -10, 0);
+        camera.lookAt(target);
+
+        // Controls
+        let isDragging = false;
+        let previousMousePosition = { x: 0, y: 0 };
+        const rotationSpeed = 0.005;
+        const zoomSpeed = 0.1;
+        let autoRotate = false;
+        const autoRotateSpeed = 0.003;
+
+        // Event listeners
+        document.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            previousMousePosition = { x: e.clientX, y: e.clientY };
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            
+            const deltaX = e.clientX - previousMousePosition.x;
+            const deltaY = e.clientY - previousMousePosition.y;
+            
+            camera.position.applyAxisAngle(new THREE.Vector3(0, 1, 0), -deltaX * rotationSpeed);
+            camera.position.applyAxisAngle(
+                new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion), 
+                -deltaY * rotationSpeed
+            );
+            camera.lookAt(target);
+            previousMousePosition = { x: e.clientX, y: e.clientY };
+        });
+
+        document.addEventListener('mouseup', () => isDragging = false);
+        document.addEventListener('wheel', (e) => {
+            const delta = e.deltaY * zoomSpeed;
+            camera.position.multiplyScalar(1 + delta * 0.01);
+            camera.lookAt(target);
+        });
+        document.addEventListener('keydown', (e) => {
+            switch(e.key.toLowerCase()) {
+                case 'r': autoRotate = !autoRotate; break;
+                case 'f': 
+                    camera.position.set(0, 30, 50);
+                    camera.lookAt(target);
+                    autoRotate = false;
+                    break;
+            }
+        });
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth/window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Animation loop
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            if (autoRotate) {
+                camera.position.applyAxisAngle(new THREE.Vector3(0, 1, 0), autoRotateSpeed);
+                camera.lookAt(target);
+            }
+            
+            renderer.render(scene, camera);
+        }
+
+        animate();
+    </script>
+</body>
+</html>
