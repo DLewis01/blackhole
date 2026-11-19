@@ -1,12 +1,22 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Correct Black Hole Spacetime Funnel</title>
+    <title>Infinite Black Hole Spacetime Funnel</title>
+
     <style>
-        body { margin: 0; overflow: hidden; background-color: #000; }
-        canvas { display: block; }
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #000;
+        }
+
+        canvas {
+            display: block;
+        }
+
         .controls {
             position: absolute;
             bottom: 20px;
@@ -16,152 +26,485 @@
             padding: 10px;
             border-radius: 5px;
             font-family: Arial, sans-serif;
+            line-height: 1.6;
         }
     </style>
 </head>
+
 <body>
+
     <div class="controls">
-        Drag: Rotate | Scroll: Zoom | R: Auto-rotate | F: Reset
+        Drag: Rotate | Scroll: Zoom<br>
+        R: Auto-rotate | S: Spiral fly-in | F: Reset
     </div>
+
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
     <script>
-        // Initialize scene
+
+        // =========================================
+        // INITIALIZE SCENE
+        // =========================================
+
         const scene = new THREE.Scene();
-        const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
-        const renderer = new THREE.WebGLRenderer({ antialias: true });
+
+        const camera = new THREE.PerspectiveCamera(
+            75,
+            window.innerWidth / window.innerHeight,
+            0.1,
+            2000
+        );
+
+        const renderer = new THREE.WebGLRenderer({
+            antialias: true
+        });
+
         renderer.setSize(window.innerWidth, window.innerHeight);
         document.body.appendChild(renderer.domElement);
 
-        // Create proper downward-pointing spacetime funnel
+
+        // =========================================
+        // CREATE SPACETIME FUNNEL
+        // =========================================
+
         function createSpacetimeFunnel() {
+
             const geometry = new THREE.BufferGeometry();
-            const material = new THREE.LineBasicMaterial({ color: 0x00aaff });
-            
-            const size = 50;
-            const divisions = 100;
+
+            const material = new THREE.LineBasicMaterial({
+                color: 0x00aaff
+            });
+
+            const size = 100;
+            const divisions = 300;
             const minRadius = 0.1;
-            
+
             const vertices = [];
             const indices = [];
-            
-            // Create grid vertices with proper downward curvature
+
+            const rowSize = divisions + 1;
+
             for (let i = 0; i <= divisions; i++) {
+
                 for (let j = 0; j <= divisions; j++) {
-                    const x = (i/divisions - 0.5) * size;
-                    const z = (j/divisions - 0.5) * size;
-                    const r = Math.max(minRadius, Math.sqrt(x*x + z*z));
-                    
-                    // Correct downward-pointing funnel (gravity well)
-                    const y = -15 / r;  // Inverse relationship for proper curvature
-                    
+
+                    const x = (i / divisions - 0.5) * size;
+                    const z = (j / divisions - 0.5) * size;
+
+                    const r = Math.max(
+                        minRadius,
+                        Math.sqrt(x * x + z * z)
+                    );
+
+                    const y = -15 / r;
+
                     vertices.push(x, y, z);
+
                 }
             }
-            
-            // Create grid connections (skip very center)
-            for (let i = 0; i < divisions; i++) {
-                for (let j = 0; j < divisions; j++) {
-                    const a = i*(divisions+1) + j;
-                    const b = a + 1;
-                    const c = (i+1)*(divisions+1) + j;
-                    const d = c + 1;
-                    
-                    // Only connect vertices not in the very center
-                    if (Math.abs(vertices[a*3]) > 1 || Math.abs(vertices[a*3+2]) > 1) {
-                        indices.push(a, b, b, d, d, c, c, a);
+
+            for (let i = 0; i <= divisions; i++) {
+
+                for (let j = 0; j <= divisions; j++) {
+
+                    const a = i * rowSize + j;
+
+                    if (j < divisions) {
+                        indices.push(a, a + 1);
                     }
+
+                    if (i < divisions) {
+                        indices.push(a, a + rowSize);
+                    }
+
                 }
             }
-            
+
             geometry.setIndex(indices);
-            geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+
+            geometry.setAttribute(
+                'position',
+                new THREE.Float32BufferAttribute(vertices, 3)
+            );
+
+            geometry.computeBoundingSphere();
+
             return new THREE.LineSegments(geometry, material);
         }
 
-        // Create and add grid
         const grid = createSpacetimeFunnel();
         scene.add(grid);
 
-        // Create perfect singularity point
+
+        // =========================================
+        // SINGULARITY
+        // =========================================
+
         const pointGeometry = new THREE.BufferGeometry();
-        pointGeometry.setAttribute('position', new THREE.Float32BufferAttribute([0, -150, 0], 3));
+
+        pointGeometry.setAttribute(
+            'position',
+            new THREE.Float32BufferAttribute([0, -150, 0], 3)
+        );
+
         const pointMaterial = new THREE.PointsMaterial({
             color: 0x000000,
             size: 10,
             sizeAttenuation: false
         });
-        const singularity = new THREE.Points(pointGeometry, pointMaterial);
+
+        const singularity = new THREE.Points(
+            pointGeometry,
+            pointMaterial
+        );
+
         scene.add(singularity);
 
-        // Camera setup
+
+        // =========================================
+        // CAMERA SETUP
+        // =========================================
+
         camera.position.set(0, 30, 50);
+
         const target = new THREE.Vector3(0, -10, 0);
+
         camera.lookAt(target);
 
-        // Controls
+
+        // =========================================
+        // CAMERA CONTROLS
+        // =========================================
+
         let isDragging = false;
-        let previousMousePosition = { x: 0, y: 0 };
+
+        let previousMousePosition = {
+            x: 0,
+            y: 0
+        };
+
         const rotationSpeed = 0.005;
         const zoomSpeed = 0.1;
+
         let autoRotate = false;
+
         const autoRotateSpeed = 0.003;
 
-        // Event listeners
+
+        // =========================================
+        // SPIRAL / FLY-IN SETTINGS
+        // =========================================
+
+        let spiralActive = false;
+
+        const spiralRotationSpeed = 0.009;
+        const spiralZoomSpeed = 0.0015;
+
+        // Minimum distance from funnel centre
+        const spiralMinimumRadius = 2.5;
+
+        // Height above the grid surface
+        const spiralGridClearance = 1.5;
+
+        // Starting distance from centre
+        const spiralStartRadius = 38;
+
+        let spiralAngle = 0;
+
+
+        // =========================================
+        // FUNNEL SURFACE HEIGHT
+        // =========================================
+
+        function getGridHeight(x, z) {
+
+            const radius = Math.max(
+                0.1,
+                Math.sqrt(x * x + z * z)
+            );
+
+            return -15 / radius;
+
+        }
+
+
+        // =========================================
+        // POSITION CAMERA ABOVE GRID
+        // =========================================
+
+        function keepCameraAboveGrid() {
+
+            const x = camera.position.x;
+            const z = camera.position.z;
+
+            const gridHeight = getGridHeight(x, z);
+
+            // Never allow camera to pass below the grid
+            camera.position.y = Math.max(
+                camera.position.y,
+                gridHeight + spiralGridClearance
+            );
+
+        }
+
+
+        // =========================================
+        // START / STOP SPIRAL
+        // =========================================
+
+        function startSpiral() {
+
+            spiralActive = !spiralActive;
+
+            autoRotate = false;
+
+            if (spiralActive) {
+
+                // Place camera just above the outer grid
+                const angle = Math.atan2(
+                    camera.position.z,
+                    camera.position.x
+                );
+
+                camera.position.x =
+                    spiralStartRadius * Math.cos(angle);
+
+                camera.position.z =
+                    spiralStartRadius * Math.sin(angle);
+
+                camera.position.y =
+                    getGridHeight(
+                        camera.position.x,
+                        camera.position.z
+                    ) + spiralGridClearance;
+
+                spiralAngle = 0;
+
+                camera.lookAt(target);
+
+            }
+
+        }
+
+
+        // =========================================
+        // SPIRAL ANIMATION
+        // =========================================
+
+        function updateSpiral() {
+
+            if (!spiralActive) return;
+
+            // Rotate around the funnel
+            camera.position.applyAxisAngle(
+                new THREE.Vector3(0, 1, 0),
+                spiralRotationSpeed
+            );
+
+            // Simultaneously zoom inward
+            const currentRadius = Math.sqrt(
+                camera.position.x * camera.position.x +
+                camera.position.z * camera.position.z
+            );
+
+            const newRadius = Math.max(
+                spiralMinimumRadius,
+                currentRadius * (1 - spiralZoomSpeed)
+            );
+
+            // Preserve current angular position
+            const angle = Math.atan2(
+                camera.position.z,
+                camera.position.x
+            );
+
+            camera.position.x = newRadius * Math.cos(angle);
+            camera.position.z = newRadius * Math.sin(angle);
+
+            // Follow the curved grid surface
+            camera.position.y =
+                getGridHeight(
+                    camera.position.x,
+                    camera.position.z
+                ) + spiralGridClearance;
+
+            camera.lookAt(target);
+
+            // Stop at minimum radius
+            if (newRadius <= spiralMinimumRadius) {
+
+                spiralActive = false;
+
+            }
+
+        }
+
+
+        // =========================================
+        // MOUSE DRAG ROTATION
+        // =========================================
+
         document.addEventListener('mousedown', (e) => {
+
+            spiralActive = false;
+
             isDragging = true;
-            previousMousePosition = { x: e.clientX, y: e.clientY };
+
+            previousMousePosition = {
+                x: e.clientX,
+                y: e.clientY
+            };
+
         });
+
 
         document.addEventListener('mousemove', (e) => {
+
             if (!isDragging) return;
-            
+
             const deltaX = e.clientX - previousMousePosition.x;
             const deltaY = e.clientY - previousMousePosition.y;
-            
-            camera.position.applyAxisAngle(new THREE.Vector3(0, 1, 0), -deltaX * rotationSpeed);
+
             camera.position.applyAxisAngle(
-                new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion), 
+                new THREE.Vector3(0, 1, 0),
+                -deltaX * rotationSpeed
+            );
+
+            camera.position.applyAxisAngle(
+                new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion),
                 -deltaY * rotationSpeed
             );
+
+            keepCameraAboveGrid();
+
             camera.lookAt(target);
-            previousMousePosition = { x: e.clientX, y: e.clientY };
+
+            previousMousePosition = {
+                x: e.clientX,
+                y: e.clientY
+            };
+
         });
 
-        document.addEventListener('mouseup', () => isDragging = false);
+
+        document.addEventListener('mouseup', () => {
+            isDragging = false;
+        });
+
+
+        // =========================================
+        // MANUAL ZOOM
+        // =========================================
+
         document.addEventListener('wheel', (e) => {
+
+            spiralActive = false;
+
             const delta = e.deltaY * zoomSpeed;
-            camera.position.multiplyScalar(1 + delta * 0.01);
+
+            camera.position.multiplyScalar(
+                1 + delta * 0.01
+            );
+
+            keepCameraAboveGrid();
+
             camera.lookAt(target);
-        });
-        document.addEventListener('keydown', (e) => {
-            switch(e.key.toLowerCase()) {
-                case 'r': autoRotate = !autoRotate; break;
-                case 'f': 
-                    camera.position.set(0, 30, 50);
-                    camera.lookAt(target);
-                    autoRotate = false;
-                    break;
-            }
-        });
-        window.addEventListener('resize', () => {
-            camera.aspect = window.innerWidth/window.innerHeight;
-            camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight);
+
         });
 
-        // Animation loop
-        function animate() {
-            requestAnimationFrame(animate);
-            
-            if (autoRotate) {
-                camera.position.applyAxisAngle(new THREE.Vector3(0, 1, 0), autoRotateSpeed);
-                camera.lookAt(target);
+
+        // =========================================
+        // KEYBOARD CONTROLS
+        // =========================================
+
+        document.addEventListener('keydown', (e) => {
+
+            switch (e.key.toLowerCase()) {
+
+                case 'r':
+
+                    spiralActive = false;
+
+                    autoRotate = !autoRotate;
+
+                    break;
+
+
+                case 's':
+
+                    startSpiral();
+
+                    break;
+
+
+                case 'f':
+
+                    spiralActive = false;
+
+                    autoRotate = false;
+
+                    isDragging = false;
+
+                    camera.position.set(0, 30, 50);
+
+                    camera.lookAt(target);
+
+                    break;
+
             }
-            
+
+        });
+
+
+        // =========================================
+        // WINDOW RESIZE
+        // =========================================
+
+        window.addEventListener('resize', () => {
+
+            camera.aspect =
+                window.innerWidth / window.innerHeight;
+
+            camera.updateProjectionMatrix();
+
+            renderer.setSize(
+                window.innerWidth,
+                window.innerHeight
+            );
+
+        });
+
+
+        // =========================================
+        // ANIMATION LOOP
+        // =========================================
+
+        function animate() {
+
+            requestAnimationFrame(animate);
+
+            if (spiralActive) {
+
+                updateSpiral();
+
+            } else if (autoRotate) {
+
+                camera.position.applyAxisAngle(
+                    new THREE.Vector3(0, 1, 0),
+                    autoRotateSpeed
+                );
+
+                camera.lookAt(target);
+
+            }
+
             renderer.render(scene, camera);
+
         }
 
         animate();
+
     </script>
+
 </body>
 </html>
