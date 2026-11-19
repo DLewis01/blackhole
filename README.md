@@ -5,7 +5,7 @@ The animation was done by Robert Abel & Associates using an Evans & Sutherland P
 
 They should have asked me :-) 
 
-I would charge a slab of beer and a pizza.
+I would have charged a slab and a pizza.
 
 [![Black Hole Video](https://img.youtube.com/vi/VamFXyCbarw/hqdefault.jpg)](https://www.youtube.com/watch?v=VamFXyCbarw)
 
